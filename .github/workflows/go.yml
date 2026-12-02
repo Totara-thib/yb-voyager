@@ -2,7 +2,7 @@ name: Build, Unit Tests & Static Checks
 
 on:
   push:
-    branches: ['main', '*.*-dev', '*.*.*-dev']
+    branches: ['main', '*.*-dev', '*.*.*-dev', 'tmp-ci-run']
   pull_request:
     branches: [main]
 
