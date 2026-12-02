@@ -1,105 +1,24 @@
 name: Create yb-voyager binary
 
 on:
-  # Trigger on any tag starting with 'yb-voyager/v'
   create:
-    tags:
-      - "yb-voyager/v*"
-  # Manual Trigger
-  workflow_dispatch:
-    inputs:
 
 permissions:
   contents: read
 
 jobs:
-  prepare-versions:
-    uses: ./.github/workflows/prepare-versions.yml
-  build:
-    name: Build on ${{ matrix.os }}
-    needs: [prepare-versions]
-    runs-on: ${{ matrix.os }}
-    permissions:
-      contents: write
-
-    strategy:
-      matrix:
-        os: [ubuntu-22.04, macos-latest]
-
+  cache-save-probe:
+    runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4.4.0
         with:
           persist-credentials: false
-
-      - name: Set up Go
-        uses: actions/setup-go@v4.3.0
+      - run: mkdir -p ~/probe && date > ~/probe/stamp
+      - uses: actions/cache/save@v4
         with:
-          go-version: ${{ needs.prepare-versions.outputs.go_version }}
-
-      - name: Set up Java
-        uses: actions/setup-java@v4.9.1
+          path: ~/probe
+          key: probe-${{ github.run_id }}
+      - uses: actions/cache/restore@v4
         with:
-          distribution: "temurin"
-          java-version: ${{ needs.prepare-versions.outputs.java_version }}
-
-      - name: Build Binary
-        run: |
-          cd yb-voyager
-          if [ ${{ matrix.os }} == "ubuntu-22.04" ]; then
-            GOOS=linux GOARCH=amd64 go build -o yb-voyager-linux-amd64
-          elif [ ${{ matrix.os }} == "macos-latest" ]; then
-            CGO_ENABLED=1 GOOS=darwin GOARCH=amd64 go build -o yb-voyager-darwin-amd64
-            CGO_ENABLED=1 GOOS=darwin GOARCH=arm64 go build -o yb-voyager-darwin-arm64
-          fi
-
-      - name: Restore Debezium build Maven
-        id: debezium-maven
-        if: ${{ matrix.os == 'ubuntu-22.04' }}
-        uses: $/.github/actions/cache-debezium-maven
-
-      - name: Build Debezium
-        run: |
-          if [ ${{ matrix.os }} == "ubuntu-22.04" ]; then
-            cd installer_scripts
-            yes | ./install-yb-voyager --install-from-local-source
-            cat /tmp/install-yb-voyager.log
-          fi
-
-      - name: Save Debezium build Maven
-        if: ${{ success() && matrix.os == 'ubuntu-22.04' && steps.debezium-maven.outputs.cache-hit != 'true' }}
-        uses: $/.github/actions/cache-debezium-maven
-        with:
-          mode: save
-
-      - name: Archive the files
-        run: |
-          cd yb-voyager
-          if [ ${{ matrix.os }} == "ubuntu-22.04" ]; then
-            mkdir voyager-linux-amd64
-            mv yb-voyager-linux-amd64 voyager-linux-amd64/yb-voyager
-            cp ./src/srcdb/data/sample-ora2pg.conf voyager-linux-amd64/base-ora2pg.conf
-            tar -czvf voyager-linux-amd64.tar.gz voyager-linux-amd64
-            tar -cvzf debezium-server.tar.gz -C /opt/yb-voyager debezium-server
-
-          elif [ ${{ matrix.os }} == "macos-latest" ]; then   
-            mkdir voyager-darwin-amd64
-            mv yb-voyager-darwin-amd64 voyager-darwin-amd64/yb-voyager
-            cp ./src/srcdb/data/sample-ora2pg.conf voyager-darwin-amd64/base-ora2pg.conf
-            tar -czvf voyager-darwin-amd64.tar.gz voyager-darwin-amd64
-
-            mkdir voyager-darwin-arm64
-            mv yb-voyager-darwin-arm64 voyager-darwin-arm64/yb-voyager
-            cp ./src/srcdb/data/sample-ora2pg.conf voyager-darwin-arm64/base-ora2pg.conf
-            tar -czvf voyager-darwin-arm64.tar.gz voyager-darwin-arm64
-          fi
-
-      - name: Upload Binary to Release
-        uses: softprops/action-gh-release@v1
-        with:
-          files: |
-            ./yb-voyager/voyager-linux-amd64.tar.gz
-            ./yb-voyager/voyager-darwin-amd64.tar.gz
-            ./yb-voyager/voyager-darwin-arm64.tar.gz
-            ./yb-voyager/debezium-server.tar.gz
-          repo_token: ${{ github.token }}
-          overwrite: true
+          path: ~/probe
+          key: probe-${{ github.run_id }}
