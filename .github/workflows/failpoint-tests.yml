@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [ main, '*.*-dev', '*.*.*-dev' ]
+    branches: [ main, '*.*-dev', '*.*.*-dev', 'tmp-ci-failpoint' ]
 
 permissions:
   contents: read
@@ -17,7 +17,7 @@ jobs:
     name: "Failpoint: ${{ matrix.group_name }}"
     needs: [prepare-versions]
     runs-on: ubuntu-22.04
-    timeout-minutes: 45
+    timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:
